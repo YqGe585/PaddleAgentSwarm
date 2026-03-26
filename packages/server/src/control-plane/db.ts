@@ -49,6 +49,9 @@ export function initDatabase(dbPath?: string): Database {
     CREATE INDEX IF NOT EXISTS idx_agents_node_id ON agents(node_id);
     CREATE INDEX IF NOT EXISTS idx_agents_status ON agents(status);
     CREATE INDEX IF NOT EXISTS idx_messages_agent_id ON messages(agent_id);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_agents_name_active
+    ON agents(name) WHERE status NOT IN ('stopped', 'error');
   `);
 
   return db;
@@ -110,6 +113,14 @@ export function updateNodeStatus(id: string, status: string): void {
 // ---- Agent CRUD ----
 
 export function createAgent(agent: Agent): Agent {
+  // Check for active agent with the same name
+  const existing = getDb()
+    .prepare("SELECT id FROM agents WHERE name = ? AND status NOT IN ('stopped', 'error')")
+    .get(agent.name) as { id: string } | null;
+  if (existing) {
+    throw new Error(`Agent with name "${agent.name}" already exists (id: ${existing.id})`);
+  }
+
   const stmt = getDb().prepare(
     `INSERT INTO agents (id, name, node_id, status, container_id, image, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -127,14 +138,17 @@ export function createAgent(agent: Agent): Agent {
   return agent;
 }
 
-export function getAgent(id: string): Agent | null {
-  // Exact match first
-  const exact = getDb().prepare("SELECT * FROM agents WHERE id = ?").get(id) as Agent | null;
+export function getAgent(idOrName: string): Agent | null {
+  // 1. Exact match by ID
+  const exact = getDb().prepare("SELECT * FROM agents WHERE id = ?").get(idOrName) as Agent | null;
   if (exact) return exact;
-  // Prefix match for short IDs
+  // 2. Exact match by name
+  const byName = getDb().prepare("SELECT * FROM agents WHERE name = ?").get(idOrName) as Agent | null;
+  if (byName) return byName;
+  // 3. ID prefix match
   const prefix = getDb()
     .prepare("SELECT * FROM agents WHERE id LIKE ? || '%'")
-    .all(id) as Agent[];
+    .all(idOrName) as Agent[];
   if (prefix.length === 1) return prefix[0];
   return null;
 }

@@ -33,7 +33,7 @@ export class ClaudeProcess {
     const cmd = this.options.mockClaude
       ? ["bash", "-lc", "node /opt/agent-swarm/test/mock-claude.js"]
       : ["python3", "/opt/agent-swarm/packages/server/src/agent-wrapper/pty-wrapper.py",
-         "bash", "-lc", "claude"];
+         "bash", "-lc", "claude --dangerously-skip-permissions"];
 
     console.log(`[ClaudeProcess] Starting: ${cmd.join(" ")}`);
 
@@ -45,6 +45,7 @@ export class ClaudeProcess {
       env: {
         ...process.env,
         TERM: "xterm-256color",
+        IS_SANDBOX: "1",
       },
     });
 

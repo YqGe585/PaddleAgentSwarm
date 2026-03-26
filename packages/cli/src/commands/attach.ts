@@ -13,7 +13,7 @@ export function registerAttachCommand(agents: Command) {
   agents
     .command("attach")
     .description("Attach to agent with full terminal passthrough (raw mode)")
-    .argument("<id>", "Agent ID (or short prefix)")
+    .argument("<id>", "Agent ID, name, or short prefix")
     .action(async (id: string) => {
       const config = getConfig();
       const isTTY = !!process.stdin.isTTY;

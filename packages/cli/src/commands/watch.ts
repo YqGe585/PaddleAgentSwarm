@@ -11,7 +11,7 @@ export function registerWatchCommand(agents: Command) {
   agents
     .command("watch")
     .description("Stream agent output (read-only, like tail -f)")
-    .argument("<id>", "Agent ID (or short prefix)")
+    .argument("<id>", "Agent ID, name, or short prefix")
     .action(async (id: string) => {
       const config = getConfig();
 

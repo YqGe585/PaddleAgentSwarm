@@ -86,7 +86,14 @@ async function handleCreateAgent(req: Request): Promise<Response> {
     created_at: now,
     updated_at: now,
   };
-  db.createAgent(agent);
+  try {
+    db.createAgent(agent);
+  } catch (err: any) {
+    if (err.message?.includes("already exists")) {
+      return json<ApiResponse<never>>({ ok: false, error: err.message }, 409);
+    }
+    throw err;
+  }
 
   // Broadcast starting status
   wsHub.broadcastToDashboards({
@@ -186,12 +193,12 @@ async function handleSendMessage(req: Request, agentId: string): Promise<Respons
     const fromAgent = db.getAgent(body.from_agent_id);
     if (fromAgent) {
       message.msg_type = "agent_message";
-      message.from_agent_id = body.from_agent_id;
+      message.from_agent_id = fromAgent.id;
       db.createMessage(message);
 
       sent = wsHub.sendToAgent(agentId, {
         type: "agent_message",
-        from_agent_id: body.from_agent_id,
+        from_agent_id: fromAgent.id,
         from_agent_name: fromAgent.name,
         content: body.content,
         message_id: msgId,

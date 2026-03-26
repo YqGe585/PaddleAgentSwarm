@@ -9,9 +9,10 @@ describe("claude-md", () => {
     });
     expect(md).toContain("test-agent");
     expect(md).toContain("abc-123");
-    expect(md).toContain("@agent_name:");
-    expect(md).toContain("@all:");
-    expect(md).toContain("@server: task_done");
+    expect(md).toContain("swarm agents send");
+    expect(md).toContain("swarm agents list");
+    expect(md).toContain("$AGENT_NAME");
+    expect(md).not.toContain("$AGENT_ID");
   });
 
   test("includes teammates when provided", () => {
@@ -35,5 +36,33 @@ describe("claude-md", () => {
       agentId: "id-solo",
     });
     expect(md).not.toContain("Known Teammates");
+  });
+
+  test("orchestrator uses dedicated CLAUDE.md", () => {
+    const md = generateClaudeMd({
+      agentName: "orchestrator",
+      agentId: "orch-001",
+    });
+    expect(md).toContain("task orchestrator");
+    expect(md).toContain("do NOT write");
+    expect(md).toContain("orchestrator");
+    expect(md).toContain("orch-001");
+    expect(md).toContain("Agent Management");
+    expect(md).toContain("swarm agents create");
+    expect(md).toContain("绝对不要");
+    // Should NOT contain worker-specific content
+    expect(md).not.toContain("AI programming agent");
+    expect(md).not.toContain("Work within the /workspace directory");
+  });
+
+  test("non-orchestrator agent still gets worker CLAUDE.md", () => {
+    const md = generateClaudeMd({
+      agentName: "builder",
+      agentId: "builder-001",
+    });
+    expect(md).toContain("AI programming agent");
+    expect(md).toContain("Work within the /workspace directory");
+    expect(md).not.toContain("task orchestrator");
+    expect(md).not.toContain("Agent Management");
   });
 });

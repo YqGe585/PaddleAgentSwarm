@@ -122,6 +122,7 @@ export class DockerManager {
     const networkMode = this.networkAvailable ? DOCKER_NETWORK : "host";
 
     const containerConfig: Dockerode.ContainerCreateOptions = {
+      name: `agentswarm_${config.agentName}`,
       Image: image,
       Entrypoint: ["/root/.bun/bin/bun"],
       Cmd: ["run", "/opt/agent-swarm/packages/server/src/main.ts", "--agent-only"],
@@ -165,7 +166,12 @@ export class DockerManager {
       }
       await container.remove({ force: true });
       console.log(`[Docker] Destroyed container ${containerId.slice(0, 12)}`);
-    } catch (err) {
+    } catch (err: any) {
+      // Ignore 409 "removal already in progress" (e.g. concurrent destroy calls)
+      if (err?.statusCode === 409) {
+        console.log(`[Docker] Container ${containerId.slice(0, 12)} removal already in progress, skipping`);
+        return;
+      }
       console.error(`[Docker] Error destroying container ${containerId}:`, err);
     }
   }

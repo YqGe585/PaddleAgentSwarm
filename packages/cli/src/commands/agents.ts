@@ -37,7 +37,7 @@ export function createAgentsCommand(): Command {
   agents
     .command("get")
     .description("Show agent details")
-    .argument("<id>", "Agent ID")
+    .argument("<id>", "Agent ID or name")
     .action(async (id: string) => {
       const client = new ApiClient(getConfig().httpUrl);
       const agent = await client.getAgent(id);
@@ -81,7 +81,7 @@ export function createAgentsCommand(): Command {
   agents
     .command("destroy")
     .description("Destroy an agent")
-    .argument("<id>", "Agent ID")
+    .argument("<id>", "Agent ID or name")
     .option("-f, --force", "Skip confirmation")
     .action(async (id: string, opts) => {
       if (!opts.force) {
@@ -107,9 +107,9 @@ export function createAgentsCommand(): Command {
   agents
     .command("send")
     .description("Send a message to an agent")
-    .argument("<id>", "Agent ID")
+    .argument("<id>", "Agent ID or name")
     .argument("<message>", "Message content")
-    .option("--from <agent_id>", "Sender agent ID (for agent-to-agent messages)")
+    .option("--from <agent_id>", "Sender agent ID or name (for agent-to-agent messages)")
     .action(async (id: string, message: string, opts: { from?: string }) => {
       const client = new ApiClient(getConfig().httpUrl);
       const msg = await client.sendMessage(id, message, opts.from);
@@ -125,7 +125,7 @@ export function createAgentsCommand(): Command {
   agents
     .command("messages")
     .description("View message history for an agent")
-    .argument("<id>", "Agent ID")
+    .argument("<id>", "Agent ID or name")
     .action(async (id: string) => {
       const client = new ApiClient(getConfig().httpUrl);
       const messages = await client.listMessages(id);

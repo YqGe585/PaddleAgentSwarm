@@ -1,13 +1,14 @@
 import { parseArgs } from "util";
-import { initDatabase, closeDatabase, listAgents, createNode } from "./control-plane/db";
+import { unlinkSync } from "fs";
+import { initDatabase, closeDatabase, createNode, createAgent as dbCreateAgent, updateAgentContainerId, getAgent, updateAgentStatus } from "./control-plane/db";
 import { WsHub } from "./control-plane/ws-hub";
 import { NodeRuntime } from "./node-runtime/runtime";
 import { createHttpServer } from "./control-plane/http-server";
 import { initAgentsApi } from "./control-plane/api/agents";
 import { startAgentWrapper } from "./agent-wrapper/wrapper";
-import { DEFAULT_PORT } from "./shared/constants";
+import { DEFAULT_PORT, DEFAULT_AGENT_IMAGE, AGENT_REGISTER_TIMEOUT_MS } from "./shared/constants";
 import type { AgentToServer, DashboardToServer } from "./shared/protocol";
-import { updateAgentStatus } from "./control-plane/db";
+import type { Agent } from "./shared/types";
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
@@ -54,10 +55,14 @@ async function startServer() {
 
   console.log(`[Server] Starting in ${devMode ? "development" : "production"} mode`);
 
-  // 1. Initialize database
+  // 1. Initialize database (fresh on every server start)
   const dbPath = process.env.DATA_DIR
     ? `${process.env.DATA_DIR}/agent-swarm.db`
     : "/tmp/agent-swarm.db";
+  // Remove stale DB files so we start clean
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try { unlinkSync(dbPath + suffix); } catch {}
+  }
   initDatabase(dbPath);
   console.log(`[Server] Database initialized at ${dbPath}`);
 
@@ -92,6 +97,49 @@ async function startServer() {
 
   // 6. Initialize API handlers
   initAgentsApi(wsHub, nodeRuntime, node.id);
+
+  // 6.5 Auto-create orchestrator agent
+  const orchestratorId = crypto.randomUUID();
+  const orchestratorNow = new Date().toISOString();
+  const orchestratorAgent: Agent = {
+    id: orchestratorId,
+    name: "orchestrator",
+    node_id: node.id,
+    status: "starting",
+    container_id: null,
+    image: DEFAULT_AGENT_IMAGE,
+    created_at: orchestratorNow,
+    updated_at: orchestratorNow,
+  };
+  dbCreateAgent(orchestratorAgent);
+  console.log(`[Server] Auto-creating orchestrator agent (${orchestratorId})`);
+
+  (async () => {
+    try {
+      const containerId = await nodeRuntime.createAgent({
+        agentId: orchestratorId,
+        agentName: "orchestrator",
+        image: DEFAULT_AGENT_IMAGE,
+      });
+      updateAgentContainerId(orchestratorId, containerId);
+
+      setTimeout(() => {
+        const current = getAgent(orchestratorId);
+        if (current && current.status === "starting") {
+          console.warn(`[Server] Orchestrator agent failed to register within timeout`);
+          updateAgentStatus(orchestratorId, "error");
+          wsHub.broadcastToDashboards({
+            type: "agent:status",
+            agent_id: orchestratorId,
+            status: "error",
+          });
+        }
+      }, AGENT_REGISTER_TIMEOUT_MS);
+    } catch (err) {
+      console.error(`[Server] Failed to create orchestrator container:`, err);
+      updateAgentStatus(orchestratorId, "error");
+    }
+  })();
 
   // 7. Set up WS message handlers
   wsHub.setAgentMessageHandler((ws, msg: AgentToServer) => {
@@ -183,23 +231,14 @@ async function startServer() {
   const server = createHttpServer({ port, wsHub, devMode });
 
   // 9. Graceful shutdown
+  let shutdownInProgress = false;
   const shutdown = async () => {
+    if (shutdownInProgress) return;
+    shutdownInProgress = true;
     console.log("\n[Server] Shutting down...");
     // Stop accepting new connections
     server.stop();
-    // Destroy all running agent containers
-    const activeAgents = [
-      ...listAgents({ status: "idle" }),
-      ...listAgents({ status: "working" }),
-      ...listAgents({ status: "starting" }),
-    ];
-    if (activeAgents.length > 0) {
-      console.log(`[Server] Cleaning up ${activeAgents.length} agent container(s)...`);
-      await Promise.allSettled(
-        activeAgents.map((a) => nodeRuntime.destroyAgent(a.id))
-      );
-    }
-    // Also cleanup orphaned containers
+    // Destroy all agent containers (map + orphan sweep)
     await nodeRuntime.destroyAllAgents();
     // Close database
     closeDatabase();
