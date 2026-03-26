@@ -1,6 +1,7 @@
 import { writeFileSync, chmodSync } from "fs";
 import { ClaudeProcess } from "./claude-process";
 import { writeClaudeMd } from "./claude-md";
+import { copySkillsToWorkspace } from "./skills";
 import type {
   AgentToServer,
   ServerToAgent,
@@ -22,6 +23,9 @@ export async function startAgentWrapper(): Promise<void> {
 
   // Write CLAUDE.md
   writeClaudeMd({ agentName, agentId });
+
+  // Copy user skills to workspace
+  copySkillsToWorkspace();
 
   // Create /usr/local/bin/swarm wrapper so Claude can run `swarm` commands
   const swarmScript = `#!/bin/bash

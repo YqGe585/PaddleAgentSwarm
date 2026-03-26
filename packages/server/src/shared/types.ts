@@ -33,6 +33,7 @@ export interface CreateAgentRequest {
   shm_size?: number;
   extra_volumes?: string[];
   extra_env?: string[];
+  skills?: string[];
 }
 
 // --- Message ---

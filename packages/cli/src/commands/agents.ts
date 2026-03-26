@@ -59,6 +59,7 @@ export function createAgentsCommand(): Command {
     .option("-s, --shm-size <size>", "Shared memory size (bytes)", parseInt)
     .option("--volume <v>", "Extra volume mount (repeatable)", collect, [])
     .option("--env <e>", "Extra environment variable (repeatable)", collect, [])
+    .option("--skill <s>", "Skill to inject (repeatable, default: all)", collect, [])
     .action(async (opts) => {
       const client = new ApiClient(getConfig().httpUrl);
       const agent = await client.createAgent({
@@ -68,6 +69,7 @@ export function createAgentsCommand(): Command {
         shm_size: opts.shmSize,
         extra_volumes: opts.volume.length > 0 ? opts.volume : undefined,
         extra_env: opts.env.length > 0 ? opts.env : undefined,
+        skills: opts.skill.length > 0 ? opts.skill : undefined,
       });
 
       if (isJsonOutput()) {

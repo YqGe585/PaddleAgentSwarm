@@ -105,6 +105,11 @@ async function handleCreateAgent(req: Request): Promise<Response> {
   // Async: create container
   (async () => {
     try {
+      const extraEnv = body.extra_env ? [...body.extra_env] : [];
+      if (body.skills && body.skills.length > 0) {
+        extraEnv.push(`AGENT_SKILLS=${body.skills.join(",")}`);
+      }
+
       const containerId = await nodeRuntime.createAgent({
         agentId,
         agentName: body.name,
@@ -112,7 +117,7 @@ async function handleCreateAgent(req: Request): Promise<Response> {
         gpuCount: body.gpu_count,
         shmSize: body.shm_size,
         extraVolumes: body.extra_volumes,
-        extraEnv: body.extra_env,
+        extraEnv: extraEnv.length > 0 ? extraEnv : undefined,
       });
       db.updateAgentContainerId(agentId, containerId);
 
