@@ -1,0 +1,25 @@
+version: "3.8"
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-swarm-server
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - agent-swarm-data:/data
+    environment:
+      - PORT=8080
+      - DATA_DIR=/data
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - AGENT_IMAGE=${AGENT_IMAGE:-ccr-2vdh3abv-pub.cnc.bj.baidubce.com/paddlepaddle/paddle:3.0.0-gpu-cuda12.6-cudnn9.5-trt10.5}
+      - AGENT_GPU_COUNT=${AGENT_GPU_COUNT:-1}
+      - AGENT_SHM_SIZE=${AGENT_SHM_SIZE:-128g}
+      - AGENT_EXTRA_VOLUMES=${AGENT_EXTRA_VOLUMES:-}
+      - AGENT_EXTRA_ENV=${AGENT_EXTRA_ENV:-}
+    restart: unless-stopped
+
+volumes:
+  agent-swarm-data:

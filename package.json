@@ -1,0 +1,13 @@
+{
+  "name": "agent-swarm",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "dev:server": "bun run packages/server/src/main.ts --server",
+    "dev:dashboard": "cd packages/dashboard && bun run dev",
+    "build": "bash scripts/build.sh",
+    "test": "bun test",
+    "test:e2e": "bun test test/e2e/",
+    "dev:cli": "bun run packages/cli/src/main.ts"
+  }
+}
