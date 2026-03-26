@@ -106,12 +106,13 @@ export function createAgentsCommand(): Command {
 
   agents
     .command("send")
-    .description("Send a command to an agent")
+    .description("Send a message to an agent")
     .argument("<id>", "Agent ID")
     .argument("<message>", "Message content")
-    .action(async (id: string, message: string) => {
+    .option("--from <agent_id>", "Sender agent ID (for agent-to-agent messages)")
+    .action(async (id: string, message: string, opts: { from?: string }) => {
       const client = new ApiClient(getConfig().httpUrl);
-      const msg = await client.sendMessage(id, message);
+      const msg = await client.sendMessage(id, message, opts.from);
 
       if (isJsonOutput()) {
         console.log(JSON.stringify(msg, null, 2));

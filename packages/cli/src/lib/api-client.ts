@@ -70,10 +70,12 @@ export class ApiClient {
 
   // --- Messages ---
 
-  async sendMessage(agentId: string, content: string): Promise<Message> {
+  async sendMessage(agentId: string, content: string, fromAgentId?: string): Promise<Message> {
+    const body: Record<string, string> = { content };
+    if (fromAgentId) body.from_agent_id = fromAgentId;
     return this.request<Message>(`/agents/${agentId}/message`, {
       method: "POST",
-      body: JSON.stringify({ content }),
+      body: JSON.stringify(body),
     });
   }
 

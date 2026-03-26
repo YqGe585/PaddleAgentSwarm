@@ -11,13 +11,6 @@ export interface OutputMessage {
   chunk: string;
 }
 
-export interface RouteMessage {
-  type: "route";
-  agent_id: string;
-  target_agent: string; // agent name or id
-  content: string;
-}
-
 export interface StatusChangeMessage {
   type: "status_change";
   agent_id: string;
@@ -27,7 +20,6 @@ export interface StatusChangeMessage {
 export type AgentToServer =
   | RegisterMessage
   | OutputMessage
-  | RouteMessage
   | StatusChangeMessage;
 
 // ---- Server → Agent ----
@@ -126,7 +118,7 @@ export function isAgentToServer(msg: unknown): msg is AgentToServer {
     msg !== null &&
     "type" in msg &&
     typeof (msg as { type: unknown }).type === "string" &&
-    ["register", "output", "route", "status_change"].includes(
+    ["register", "output", "status_change"].includes(
       (msg as { type: string }).type
     )
   );

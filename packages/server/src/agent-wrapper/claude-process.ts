@@ -1,11 +1,8 @@
-import { parseLine } from "./output-parser";
 import { IDLE_TIMEOUT_MS } from "../shared/constants";
 import { writeFileSync } from "fs";
 
 type StatusCallback = (status: "idle" | "working") => void;
 type OutputCallback = (chunk: string) => void;
-type RouteCallback = (target: string, content: string) => void;
-type TaskDoneCallback = (summary: string) => void;
 
 export class ClaudeProcess {
   private proc: ReturnType<typeof Bun.spawn> | null = null;
@@ -17,8 +14,6 @@ export class ClaudeProcess {
 
   private onStatus?: StatusCallback;
   private onOutput?: OutputCallback;
-  private onRoute?: RouteCallback;
-  private onTaskDone?: TaskDoneCallback;
 
   constructor(
     private options: {
@@ -29,8 +24,6 @@ export class ClaudeProcess {
 
   setStatusHandler(handler: StatusCallback) { this.onStatus = handler; }
   setOutputHandler(handler: OutputCallback) { this.onOutput = handler; }
-  setRouteHandler(handler: RouteCallback) { this.onRoute = handler; }
-  setTaskDoneHandler(handler: TaskDoneCallback) { this.onTaskDone = handler; }
 
   async start(): Promise<void> {
     if (this.proc) return;
@@ -79,7 +72,6 @@ export class ClaudeProcess {
     if (!stream) return;
     const reader = stream.getReader();
     const decoder = new TextDecoder();
-    let buffer = "";
 
     try {
       while (true) {
@@ -87,7 +79,6 @@ export class ClaudeProcess {
         if (done) break;
 
         const text = decoder.decode(value, { stream: true });
-        buffer += text;
 
         // Forward raw output to dashboard
         this.onOutput?.(text);
@@ -98,39 +89,9 @@ export class ClaudeProcess {
           this.status = "working";
           this.onStatus?.("working");
         }
-
-        // Parse complete lines for @mentions
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || ""; // Keep incomplete last line
-
-        for (const line of lines) {
-          this.processLine(line);
-        }
       }
     } catch (err) {
       console.error("[ClaudeProcess] Stream read error:", err);
-    }
-  }
-
-  private processLine(line: string): void {
-    // Strip ANSI escape codes for parsing
-    const clean = stripAnsi(line);
-    const parsed = parseLine(clean);
-
-    switch (parsed.type) {
-      case "mention":
-        if (parsed.target) {
-          this.onRoute?.(parsed.target, parsed.content);
-        }
-        break;
-      case "broadcast":
-        // Broadcast treated as route to "all"
-        this.onRoute?.("all", parsed.content);
-        break;
-      case "task_done":
-        this.onTaskDone?.(parsed.content);
-        break;
-      // "output" type: already forwarded via onOutput
     }
   }
 
@@ -186,7 +147,7 @@ export class ClaudeProcess {
     }
     this.status = "working";
     this.onStatus?.("working");
-    this.proc.stdin.write(command + "\n");
+    this.proc.stdin.write(command + "\r");
     this.proc.stdin.flush();
     this.resetIdleTimer();
   }
@@ -209,9 +170,4 @@ export class ClaudeProcess {
   getStatus(): "idle" | "working" {
     return this.status;
   }
-}
-
-function stripAnsi(str: string): string {
-  // eslint-disable-next-line no-control-regex
-  return str.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "").replace(/\x1b\][^\x07]*\x07/g, "");
 }

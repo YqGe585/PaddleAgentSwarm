@@ -90,8 +90,15 @@ export class DockerManager {
   async create(config: CreateContainerConfig): Promise<string> {
     const image = config.image || config.serverImage || DEFAULT_AGENT_IMAGE;
 
+    // Derive HTTP URL from WS URL for the swarm CLI
+    const httpUrl = config.serverUrl
+      .replace(/^ws:/, "http:")
+      .replace(/^wss:/, "https:")
+      .replace(/\/ws\/agent$/, "");
+
     const env = [
       `SERVER_URL=${config.serverUrl}`,
+      `SWARM_SERVER=${httpUrl}`,
       `AGENT_ID=${config.agentId}`,
       `AGENT_NAME=${config.agentName}`,
       `ANTHROPIC_API_KEY=${config.anthropicApiKey}`,

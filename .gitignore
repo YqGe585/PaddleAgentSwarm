@@ -10,3 +10,5 @@ dist/
 coverage/
 .vite/
 .claude/
+# TypeScript build info
+*.tsbuildinfo

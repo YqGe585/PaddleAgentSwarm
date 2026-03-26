@@ -1,7 +1,6 @@
 import { parseArgs } from "util";
 import { initDatabase, closeDatabase, listAgents, createNode } from "./control-plane/db";
 import { WsHub } from "./control-plane/ws-hub";
-import { MessageRouter } from "./control-plane/router";
 import { NodeRuntime } from "./node-runtime/runtime";
 import { createHttpServer } from "./control-plane/http-server";
 import { initAgentsApi } from "./control-plane/api/agents";
@@ -65,10 +64,7 @@ async function startServer() {
   // 2. Create WsHub
   const wsHub = new WsHub();
 
-  // 3. Create Router
-  const router = new MessageRouter(wsHub);
-
-  // 4. Create NodeRuntime
+  // 3. Create NodeRuntime
   const nodeRuntime = new NodeRuntime(port);
   try {
     await nodeRuntime.init();
@@ -111,9 +107,6 @@ async function startServer() {
         break;
       case "output":
         wsHub.broadcastAgentOutput(msg.agent_id, msg.chunk);
-        break;
-      case "route":
-        router.routeAgentMessage(msg.agent_id, msg.target_agent, msg.content);
         break;
       case "status_change":
         updateAgentStatus(msg.agent_id, msg.status);

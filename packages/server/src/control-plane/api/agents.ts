@@ -162,7 +162,7 @@ async function handleSendMessage(req: Request, agentId: string): Promise<Respons
   const agent = db.getAgent(agentId);
   if (!agent) return json<ApiResponse<never>>({ ok: false, error: "Agent not found" }, 404);
 
-  const body = (await req.json()) as { content: string };
+  const body = (await req.json()) as { content: string; from_agent_id?: string };
   if (!body.content) {
     return json<ApiResponse<never>>({ ok: false, error: "content is required" }, 400);
   }
@@ -179,13 +179,46 @@ async function handleSendMessage(req: Request, agentId: string): Promise<Respons
     to_agent_id: agentId,
     created_at: now,
   };
-  db.createMessage(message);
 
-  const sent = wsHub.sendToAgent(agentId, {
-    type: "user_command",
-    content: body.content,
-    message_id: msgId,
-  });
+  let sent: boolean;
+
+  if (body.from_agent_id) {
+    const fromAgent = db.getAgent(body.from_agent_id);
+    if (fromAgent) {
+      message.msg_type = "agent_message";
+      message.from_agent_id = body.from_agent_id;
+      db.createMessage(message);
+
+      sent = wsHub.sendToAgent(agentId, {
+        type: "agent_message",
+        from_agent_id: body.from_agent_id,
+        from_agent_name: fromAgent.name,
+        content: body.content,
+        message_id: msgId,
+      });
+
+      wsHub.broadcastToDashboards({
+        type: "agent:output",
+        agent_id: agentId,
+        chunk: `\n[来自 ${fromAgent.name} 的消息]: ${body.content}\n`,
+      });
+    } else {
+      // Unknown sender — fall through to user_command
+      db.createMessage(message);
+      sent = wsHub.sendToAgent(agentId, {
+        type: "user_command",
+        content: body.content,
+        message_id: msgId,
+      });
+    }
+  } else {
+    db.createMessage(message);
+    sent = wsHub.sendToAgent(agentId, {
+      type: "user_command",
+      content: body.content,
+      message_id: msgId,
+    });
+  }
 
   if (!sent) {
     return json<ApiResponse<never>>({ ok: false, error: "Agent not connected" }, 503);

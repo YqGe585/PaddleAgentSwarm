@@ -1,3 +1,4 @@
+import { writeFileSync, chmodSync } from "fs";
 import { ClaudeProcess } from "./claude-process";
 import { writeClaudeMd } from "./claude-md";
 import type {
@@ -21,6 +22,13 @@ export async function startAgentWrapper(): Promise<void> {
 
   // Write CLAUDE.md
   writeClaudeMd({ agentName, agentId });
+
+  // Create /usr/local/bin/swarm wrapper so Claude can run `swarm` commands
+  const swarmScript = `#!/bin/bash
+exec /root/.bun/bin/bun run /opt/agent-swarm/packages/cli/src/main.ts "$@"
+`;
+  writeFileSync("/usr/local/bin/swarm", swarmScript);
+  chmodSync("/usr/local/bin/swarm", 0o755);
 
   // Connect WebSocket to server via /ws/agent?agent_id=xxx
   const wsUrl = `${serverUrl}?agent_id=${encodeURIComponent(agentId)}`;
@@ -104,22 +112,6 @@ export async function startAgentWrapper(): Promise<void> {
       };
       ws.send(JSON.stringify(msg));
     }
-  });
-
-  claude.setRouteHandler((target, content) => {
-    if (ws.readyState === WebSocket.OPEN) {
-      const msg: AgentToServer = {
-        type: "route",
-        agent_id: agentId!,
-        target_agent: target,
-        content,
-      };
-      ws.send(JSON.stringify(msg));
-    }
-  });
-
-  claude.setTaskDoneHandler((summary) => {
-    console.log(`[Wrapper] Task done: ${summary}`);
   });
 
   // Start Claude process
